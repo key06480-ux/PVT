@@ -1,0 +1,124 @@
+<!DOCTYPE html>
+<html lang="zh">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>PVT精神警觉任务</title>
+<style>
+body { font-family: Arial; text-align: center; background:#111; color:#fff; margin:0; }
+#stimulus { font-size: 42px; margin-top: 35vh; }
+button { padding: 15px 30px; font-size: 18px; margin:10px; border-radius:8px; }
+.result-box { font-size: 22px; line-height: 1.8; padding:20px; }
+.big { font-size: 28px; font-weight: bold; }
+</style>
+</head>
+<body>
+<h2>PVT精神警觉任务（5分钟）</h2>
+<div id="stimulus">等待开始...</div>
+<button onclick="startTest()">开始测试</button>
+
+<script>
+let startTime, reactionTimes = [], allData = [];
+let testDuration = 5 * 60 * 1000;
+let running = false;
+let stimulusVisible = false;
+
+function randomInterval() {
+  return Math.random() * (100000 - 2000) + 2000;
+}
+
+function showStimulus() {
+  if (!running) return;
+  document.getElementById("stimulus").innerText = "点击！";
+  startTime = Date.now();
+  stimulusVisible = true;
+}
+
+function nextStimulus() {
+  if (!running) return;
+  setTimeout(showStimulus, randomInterval());
+}
+
+function startTest() {
+  reactionTimes = [];
+  allData = [];
+  running = true;
+  document.getElementById("stimulus").innerText = "准备中...";
+
+  enterFullscreen();
+
+  setTimeout(nextStimulus, 2000);
+  setTimeout(endTest, testDuration);
+}
+
+// 点击逻辑
+document.body.addEventListener("click", function() {
+  if (!running) return;
+
+  let now = Date.now();
+
+  if (!stimulusVisible) {
+    allData.push({type:"false_start", rt:null, time:now});
+    return;
+  }
+
+  let rt = now - startTime;
+  reactionTimes.push(rt);
+
+  let lapse = rt > 500 ? 1 : 0;
+
+  allData.push({type:"valid", rt:rt, lapse:lapse, time:now});
+
+  document.getElementById("stimulus").innerText = "等待下一次...";
+  stimulusVisible = false;
+  startTime = null;
+
+  nextStimulus();
+});
+
+function endTest() {
+  running = false;
+
+  if (reactionTimes.length === 0) {
+    document.body.innerHTML = "<h2>无有效数据</h2>";
+    return;
+  }
+
+  reactionTimes.sort((a,b)=>a-b);
+
+  let median = reactionTimes[Math.floor(reactionTimes.length/2)];
+  let speed = 1 / median;
+
+  let slow10 = reactionTimes.slice(-Math.max(1, Math.floor(reactionTimes.length*0.1)));
+  let fast10 = reactionTimes.slice(0, Math.max(1, Math.floor(reactionTimes.length*0.1)));
+
+  let slowAvg = avg(slow10);
+  let fastAvg = avg(fast10);
+
+  let lapseCount = reactionTimes.filter(rt => rt > 500).length;
+
+  // ⭐ 优化：结果大屏展示，适合截图
+  document.body.innerHTML = `
+    <div class="result-box">
+      <h2>测试完成</h2>
+      <p class="big">中位RT：${median.toFixed(0)} ms</p>
+      <p>速度（1/RT）：${speed.toFixed(5)}</p>
+      <p>最慢10% RT：${slowAvg.toFixed(0)} ms</p>
+      <p>最快10% RT：${fastAvg.toFixed(0)} ms</p>
+      <p>Lapse（>500ms）：${lapseCount}</p>
+      <p style="margin-top:20px;font-size:16px;">请截图保存结果</p>
+    </div>
+  `;
+}
+
+function avg(arr) {
+  return arr.reduce((a,b)=>a+b,0)/arr.length;
+}
+
+function enterFullscreen() {
+  let el = document.documentElement;
+  if (el.requestFullscreen) el.requestFullscreen();
+}
+</script>
+</body>
+</html>
